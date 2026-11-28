@@ -1,8 +1,9 @@
-# Utils
+# Общие утилитные пакеты OverSpace
 
-Общие пакеты OverSpace:
+Модуль `git.overspace/utils` содержит общие утилитные пакеты проекта OverSpace:
 
 1. [log](./log/README.md) — интерфейс журналирования.
+2. [lifecycle](./lifecycle/README.md) — контракты и координатор остановки компонентов.
 
 ## Проверка
 
