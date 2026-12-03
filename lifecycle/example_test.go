@@ -15,3 +15,14 @@ func ExampleClosable() {
 
 	// Output: <nil>
 }
+
+func ExampleLifeCycle() {
+	var manager lifecycle.LifeCycle
+	server := &http.Server{}
+	fmt.Println(manager.Shutdown(context.Background(), server))
+	fmt.Println(manager.Close(server))
+
+	// Output:
+	// <nil>
+	// <nil>
+}

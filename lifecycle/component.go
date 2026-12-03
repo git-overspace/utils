@@ -6,7 +6,8 @@ import (
 	"sync"
 )
 
-type component struct {
+// LifeCycle координатор немедленной и плавной остановки группы компонентов.
+type LifeCycle struct {
 	closeOnce sync.Once
 	closeErr  error
 
@@ -15,13 +16,8 @@ type component struct {
 	shutdownErr  error
 }
 
-// New создаёт координатор немедленной и плавной остановки группы компонентов.
-func New() LifeCycle {
-	return &component{}
-}
-
 // Close однократно вызывает немедленную остановку переданных компонентов.
-func (c *component) Close(closable ...Closable) error {
+func (c *LifeCycle) Close(closable ...Closable) error {
 	c.closeOnce.Do(func() {
 		errs := []error{}
 		for _, closer := range closable {
@@ -34,7 +30,7 @@ func (c *component) Close(closable ...Closable) error {
 
 // Shutdown однократно запускает плавную остановку компонентов
 // и ожидает её завершения или отмены контекста.
-func (c *component) Shutdown(ctx context.Context, closable ...Closable) error {
+func (c *LifeCycle) Shutdown(ctx context.Context, closable ...Closable) error {
 	c.shutdownMu.Lock()
 	if done := c.shutdownDone; done != nil {
 		c.shutdownMu.Unlock()

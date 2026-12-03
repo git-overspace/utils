@@ -20,7 +20,7 @@ func (c testComponent) Close() error                       { return c.close() }
 func (c testComponent) Shutdown(ctx context.Context) error { return c.shutdown(ctx) }
 
 func TestCloseAggregatesErrorsOnce(t *testing.T) {
-	manager := lifecycle.New()
+	var manager lifecycle.LifeCycle
 	first, second := errors.New("first close failed"), errors.New("second close failed")
 	var calls atomic.Int32
 	components := []lifecycle.Closable{
@@ -44,7 +44,7 @@ func TestCloseAggregatesErrorsOnce(t *testing.T) {
 }
 
 func TestShutdownAggregatesErrorsOnce(t *testing.T) {
-	manager := lifecycle.New()
+	var manager lifecycle.LifeCycle
 	first, second := errors.New("first shutdown failed"), errors.New("second shutdown failed")
 	ctx := t.Context()
 	calls := 0
@@ -70,7 +70,7 @@ func TestShutdownAggregatesErrorsOnce(t *testing.T) {
 }
 
 func TestShutdownConcurrentWaiterCancellation(t *testing.T) {
-	manager := lifecycle.New()
+	var manager lifecycle.LifeCycle
 	started := make(chan struct{})
 	release := make(chan struct{})
 	want := errors.New("shutdown failed")
@@ -108,7 +108,7 @@ func TestShutdownConcurrentWaiterCancellation(t *testing.T) {
 }
 
 func TestLifeCycleEmptyComponents(t *testing.T) {
-	manager := lifecycle.New()
+	var manager lifecycle.LifeCycle
 	if err := manager.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestLifeCycleEmptyComponents(t *testing.T) {
 }
 
 func TestShutdownPreservesOrderAndCachedResult(t *testing.T) {
-	manager := lifecycle.New()
+	var manager lifecycle.LifeCycle
 	var order []int
 	want := errors.New("shutdown failed")
 	components := []lifecycle.Closable{}
@@ -149,7 +149,7 @@ func TestShutdownPreservesOrderAndCachedResult(t *testing.T) {
 }
 
 func TestCloseDuringShutdown(t *testing.T) {
-	manager := lifecycle.New()
+	var manager lifecycle.LifeCycle
 	started, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	component := testComponent{

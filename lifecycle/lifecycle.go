@@ -16,12 +16,3 @@ type Closable interface {
 	// текущих операций или отмены контекста.
 	Shutdown(ctx context.Context) error
 }
-
-// LifeCycle интерфейс немедленной и плавной остановки компонентов.
-type LifeCycle interface {
-	// Close прерывает работу компонентов с интерфейсом [Closable] без ожидания завершения текущих операций.
-	Close(components ...Closable) error
-	// Shutdown работа компонентов с интерфейсом [Closable] переводится в режим завершения работы с ожиданием
-	// завершения текущих операций или отмены контекста.
-	Shutdown(ctx context.Context, components ...Closable) error
-}
