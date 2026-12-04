@@ -13,3 +13,7 @@
 go test -race ./...
 go vet ./...
 ```
+
+## GitHub Actions
+
+[Workflow проверки](./.github/workflows/test.yml) запускает тесты с race detector и `go vet` при каждом push в `develop`, при создании, обновлении или повторном открытии pull request, при push тега `v*` и вручную через Actions → Run workflow. Версия Go берётся из [go.mod](./go.mod).
