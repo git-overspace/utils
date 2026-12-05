@@ -11,6 +11,12 @@ import (
 	"git.overspace/utils/config"
 )
 
+func setTestHome(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+}
+
 func TestSaveDefaultPath(t *testing.T) {
 	for _, homeAvailable := range []bool{true, false} {
 		for _, emptyFilename := range []bool{false, true} {
@@ -22,7 +28,7 @@ func TestSaveDefaultPath(t *testing.T) {
 					home = t.TempDir()
 					filename = filepath.Join(home, ".config", "testapp", "settings.json")
 				}
-				t.Setenv("HOME", home)
+				setTestHome(t, home)
 				var filenames []string
 				if emptyFilename {
 					filenames = []string{"", "ignored.json"}
@@ -166,7 +172,7 @@ func TestLoadDefaultSearch(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
-			t.Setenv("HOME", t.TempDir())
+			setTestHome(t, t.TempDir())
 			filename := filepath.Join(".overnode", "settings.json")
 			if err := os.MkdirAll(filepath.Dir(filename), 0o700); err != nil {
 				t.Fatal(err)
@@ -186,7 +192,7 @@ func TestLoadDefaultSearch(t *testing.T) {
 func TestLoadDefaultSearchOrder(t *testing.T) {
 	t.Chdir(t.TempDir())
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	setTestHome(t, home)
 	appName := "test-" + filepath.Base(t.TempDir())
 	paths := []string{
 		filepath.Join("."+appName, "settings.json"),
@@ -220,7 +226,7 @@ func TestLoadDefaultSearchOrder(t *testing.T) {
 func TestLoadHomePath(t *testing.T) {
 	t.Chdir(t.TempDir())
 	homeDir := t.TempDir()
-	t.Setenv("HOME", homeDir)
+	setTestHome(t, homeDir)
 	filename := filepath.Join(homeDir, "settings.json")
 	if err := os.WriteFile(filename, []byte(`{"listen":":6080"}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -244,7 +250,7 @@ func TestLoadPreservesReadError(t *testing.T) {
 
 func TestLoadWithoutHome(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("HOME", "")
+	setTestHome(t, "")
 	var cfg testConfig
 	path, err := config.Load(&cfg, "overproxy-review", "settings.json", jsonFormat{}, "~/settings.json")
 	if path != "" || err == nil || !strings.Contains(err.Error(), "home path isn't set") {
@@ -265,7 +271,7 @@ func TestSaveErrorsLeaveFilesUntouched(t *testing.T) {
 	for _, state := range []string{"encoder", "directory"} {
 		t.Run(state, func(t *testing.T) {
 			home := t.TempDir()
-			t.Setenv("HOME", home)
+			setTestHome(t, home)
 			var encoder config.Encoder = jsonFormat{}
 			want := errors.New("encoding failed")
 			if state == "encoder" {

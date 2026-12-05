@@ -1,6 +1,8 @@
 package config
 
 import (
+	"fmt"
+	"net/url"
 	"reflect"
 
 	"github.com/go-viper/mapstructure/v2"
@@ -20,6 +22,9 @@ type Decoder interface {
 
 // Encode сериализует структуру конфигурации через переданный кодировщик.
 func Encode(cfg any, encoder Encoder) ([]byte, error) {
+	if err := validateFieldNames(reflect.TypeOf(cfg)); err != nil {
+		return nil, err
+	}
 	var values map[string]any
 	decoder, err := newDecoder(&values, structToMapHook, durationToStringHook, urlToStringHook)
 	if err != nil {
@@ -30,6 +35,9 @@ func Encode(cfg any, encoder Encoder) ([]byte, error) {
 	}
 	comments := make(map[string]string)
 	err = walkConfig(reflect.Indirect(reflect.ValueOf(cfg)), "", func(key string, field reflect.StructField, value reflect.Value) error {
+		if value.Kind() == reflect.Pointer && value.Type() != reflect.TypeFor[*url.URL]() && value.Type().Elem().Kind() == reflect.Struct {
+			return fmt.Errorf("pointer section %q is not supported", key)
+		}
 		if comment := field.Tag.Get("comment"); comment != "" {
 			comments[key] = comment
 		}
@@ -45,6 +53,9 @@ func Encode(cfg any, encoder Encoder) ([]byte, error) {
 func Decode(data []byte, cfg any, decoder Decoder) error {
 	values, err := decoder.Decode(data)
 	if err != nil {
+		return err
+	}
+	if err := validateFieldNames(reflect.TypeOf(cfg)); err != nil {
 		return err
 	}
 	mapper, err := newDecoder(cfg,

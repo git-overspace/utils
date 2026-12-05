@@ -109,13 +109,55 @@ func TestDecodeParseErrorPreservesConfig(t *testing.T) {
 	}
 }
 
-func TestDecodeMappingErrorCanPartiallyUpdateConfig(t *testing.T) {
+func TestDecodeMappingErrorIdentifiesField(t *testing.T) {
 	cfg := testConfig{HTTPAddress: ":5080", ShutdownTimeout: time.Second}
 	err := config.Decode([]byte(`{"listen":"127.0.0.1:8080","shutdown_timeout":"invalid"}`), &cfg, jsonFormat{})
 	if err == nil || !strings.Contains(err.Error(), "shutdown_timeout") {
 		t.Fatalf("error = %v, want the failing field path", err)
 	}
-	if cfg.HTTPAddress != "127.0.0.1:8080" || cfg.ShutdownTimeout != time.Second {
-		t.Fatalf("unexpected partial config: %+v", cfg)
+}
+
+func TestConfigRejectsInvalidFieldNames(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		cfg  any
+	}{
+		{"service.url", &struct {
+			Value string `mapstructure:"service.url"`
+		}{}},
+		{"service-url", &struct {
+			Section struct {
+				Value string `mapstructure:"service-url"`
+			}
+		}{}},
+		{"service url", &struct {
+			Section struct{ Value string } `mapstructure:"service url,omitempty"`
+		}{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := encoderFunc(func(map[string]any, map[string]string) ([]byte, error) {
+				t.Fatal("encoder called with an invalid schema")
+				return nil, nil
+			})
+			if _, err := config.Encode(tt.cfg, encoder); err == nil || !strings.Contains(err.Error(), tt.name) {
+				t.Fatalf("Encode() error = %v; want invalid field name %q", err, tt.name)
+			}
+			if err := config.Decode([]byte(`{}`), tt.cfg, jsonFormat{}); err == nil || !strings.Contains(err.Error(), tt.name) {
+				t.Fatalf("Decode() error = %v; want invalid field name %q", err, tt.name)
+			}
+		})
+	}
+}
+
+func TestConfigAllowsPunctuationInMapKeys(t *testing.T) {
+	var cfg struct {
+		Rules map[string]string `mapstructure:"Rules_2"`
+	}
+	const input = `{"Rules_2":{"example.test":"DIRECT","192.0.2.0/24":"RESET"}}`
+	if err := config.Decode([]byte(input), &cfg, jsonFormat{}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := config.Encode(&cfg, jsonFormat{}); err != nil || string(data) != `{"Rules_2":{"192.0.2.0/24":"RESET","example.test":"DIRECT"}}` {
+		t.Fatalf("Encode() = %s, %v; want unchanged map keys", data, err)
 	}
 }

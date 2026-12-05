@@ -15,7 +15,7 @@ go test -race ./...
 go vet ./...
 ```
 
-Результаты измерения покрытия и непокрытые ветви описаны в [COVERAGE.md](./COVERAGE.md).
+Для измерения покрытия добавьте к `go test` флаг `-cover`.
 
 ## GitHub Actions
 
