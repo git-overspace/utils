@@ -161,3 +161,81 @@ func TestConfigAllowsPunctuationInMapKeys(t *testing.T) {
 		t.Fatalf("Encode() = %s, %v; want unchanged map keys", data, err)
 	}
 }
+
+func TestConfigRejectsDuplicateKeysInSection(t *testing.T) {
+	type Defaults struct {
+		DialTimeout time.Duration
+	}
+	for _, tt := range []struct {
+		name   string
+		cfg    any
+		fields []string
+	}{
+		{
+			name: "explicit name collides with snake_case",
+			cfg: &struct {
+				DialTimeout time.Duration
+				Timeout     time.Duration `mapstructure:"dial_timeout,omitempty"`
+			}{},
+			fields: []string{".DialTimeout", ".Timeout"},
+		},
+		{
+			name: "embedded fields share the parent scope",
+			cfg: &struct {
+				Defaults
+				Other Defaults `mapstructure:",squash"`
+			}{},
+			fields: []string{".Defaults.DialTimeout", ".Other.DialTimeout"},
+		},
+		{
+			name: "sections in empty collections are validated",
+			cfg: &struct {
+				Entries []struct {
+					Defaults
+					Timeout time.Duration `mapstructure:"dial_timeout"`
+				}
+			}{},
+			fields: []string{".Defaults.DialTimeout", ".Timeout"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := encoderFunc(func(map[string]any, map[string]string) ([]byte, error) {
+				t.Fatal("encoder called with conflicting configuration keys")
+				return nil, nil
+			})
+			_, encodeErr := config.Encode(tt.cfg, encoder)
+			decodeErr := config.Decode([]byte(`{}`), tt.cfg, jsonFormat{})
+			for _, err := range []error{encodeErr, decodeErr} {
+				if err == nil || !strings.Contains(err.Error(), `duplicate configuration key "dial_timeout"`) {
+					t.Fatalf("error = %v; want duplicate key diagnostic", err)
+				}
+				for _, field := range tt.fields {
+					if !strings.Contains(err.Error(), field) {
+						t.Errorf("error = %v; want field %s", err, field)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestConfigAllowsSameKeyInSeparateSections(t *testing.T) {
+	type section struct{ Limit int }
+	original := struct {
+		Primary   section
+		Secondary section
+	}{Primary: section{Limit: 1}, Secondary: section{Limit: 2}}
+	data, err := config.Encode(original, jsonFormat{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded := original
+	decoded.Primary.Limit = 0
+	decoded.Secondary.Limit = 0
+	if err := config.Decode(data, &decoded, jsonFormat{}); err != nil {
+		t.Fatal(err)
+	}
+	if decoded != original {
+		t.Errorf("decoded = %+v; want %+v", decoded, original)
+	}
+}

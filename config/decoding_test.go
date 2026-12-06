@@ -56,6 +56,56 @@ func TestConfigRoundTrip(t *testing.T) {
 	}
 }
 
+func TestConfigCollectionsRoundTrip(t *testing.T) {
+	type endpoint struct {
+		DialTimeout time.Duration
+		Upstream    *url.URL `mapstructure:"proxy"`
+		Skip        string   `mapstructure:"-"`
+	}
+	type settings struct {
+		Endpoints []endpoint
+		Named     map[string]endpoint
+		Routes    map[string][]endpoint
+		Timeouts  [2]time.Duration
+		Proxies   []*url.URL
+	}
+	upstream, err := url.Parse("http://user:password@proxy.example:3128")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := endpoint{DialTimeout: time.Second, Upstream: upstream}
+	original := settings{
+		Endpoints: []endpoint{entry},
+		Named:     map[string]endpoint{"example.com": entry},
+		Routes:    map[string][]endpoint{"example.com": {entry, {DialTimeout: time.Second}}},
+		Timeouts:  [2]time.Duration{time.Second, 2 * time.Second},
+		Proxies:   []*url.URL{upstream, nil},
+	}
+	data, err := config.Encode(original, jsonFormat{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"endpoints":[{"dial_timeout":"1s","proxy":"http://user:password@proxy.example:3128"}]`,
+		`"named":{"example.com":{"dial_timeout":"1s","proxy":"http://user:password@proxy.example:3128"}}`,
+		`"timeouts":["1s","2s"]`,
+		`"proxies":["http://user:password@proxy.example:3128",""]`,
+	} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("encoded configuration = %s; missing %s", data, want)
+		}
+	}
+
+	// Пустой URL в коллекции должен сбрасывать существующее значение.
+	decoded := settings{Proxies: []*url.URL{nil, upstream}}
+	if err := config.Decode(data, &decoded, jsonFormat{}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(decoded, original) {
+		t.Errorf("decoded = %#v; want %#v", decoded, original)
+	}
+}
+
 func TestDecodePreservesDefaultsAndClearsURL(t *testing.T) {
 	for _, test := range []struct {
 		name string

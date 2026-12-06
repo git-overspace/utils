@@ -6,6 +6,8 @@
 2. [lifecycle](./lifecycle/README.md) — контракты и координатор остановки компонентов.
 3. [config](./config/README.md) — форматонезависимое преобразование и файловое хранение конфигурации.
 
+Лицензия модуля: [GNU LGPL v3.0](./LICENSE) с дополнениями принятыми в проекте [yggdrasil-go](https://github.com/yggdrasil-network/yggdrasil-go/blob/develop/LICENSE).
+
 ## Проверка
 
 Из корня репозитория:

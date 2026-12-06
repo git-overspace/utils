@@ -24,10 +24,36 @@ func structToMapHook(from, to reflect.Value) (any, error) {
 		}
 		return values, nil
 	}
-	if from.Kind() == reflect.Map && to.Kind() == reflect.Interface {
-		to.Set(reflect.MakeMap(from.Type()))
+	if to.Kind() == reflect.Interface {
+		// Задаём тип назначения, чтобы mapstructure преобразовала элементы,
+		// а не передала исходную коллекцию или структуру кодировщику.
+		switch from.Kind() {
+		case reflect.Struct:
+			to.Set(reflect.Zero(reflect.TypeFor[map[string]any]()))
+		case reflect.Map:
+			if !from.IsNil() {
+				mapType := from.Type()
+				if needsEncoding(mapType.Elem()) {
+					mapType = reflect.MapOf(mapType.Key(), reflect.TypeFor[any]())
+				}
+				to.Set(reflect.MakeMap(mapType))
+			}
+		case reflect.Slice, reflect.Array:
+			if (from.Kind() == reflect.Array || !from.IsNil()) && needsEncoding(from.Type().Elem()) {
+				to.Set(reflect.Zero(reflect.TypeFor[[]any]()))
+			}
+		}
 	}
 	return from.Interface(), nil
+}
+
+func needsEncoding(typ reflect.Type) bool {
+	switch typ.Kind() {
+	case reflect.Struct, reflect.Interface, reflect.Map, reflect.Slice, reflect.Array:
+		return true
+	default:
+		return typ == reflect.TypeFor[time.Duration]() || typ == reflect.TypeFor[*url.URL]()
+	}
 }
 
 func durationToStringHook(from, to reflect.Value) (any, error) {
@@ -75,6 +101,7 @@ func stringToURLHook(from, to reflect.Value) (any, error) {
 		return from.Interface(), nil
 	}
 	if from.String() == "" {
+		to.SetZero()
 		return (*url.URL)(nil), nil
 	}
 	u, err := url.Parse(from.String())

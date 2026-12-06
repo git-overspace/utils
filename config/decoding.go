@@ -57,6 +57,50 @@ func walkConfig(value reflect.Value, prefix string, visit func(string, reflect.S
 func validateFieldNames(root reflect.Type) error {
 	seen := make(map[reflect.Type]bool)
 	var validate func(reflect.Type) error
+	var validateSection func(reflect.Type, string, map[string]string, []reflect.Type) error
+	validateSection = func(typ reflect.Type, path string, names map[string]string, embedded []reflect.Type) error {
+		if slices.Contains(embedded, typ) {
+			return fmt.Errorf("recursive squashed configuration field %s", path)
+		}
+		embedded = append(embedded, typ)
+		for i := 0; i < typ.NumField(); i++ {
+			field := typ.Field(i)
+			name, options, _ := strings.Cut(field.Tag.Get("mapstructure"), ",")
+			if !field.IsExported() || name == "-" {
+				continue
+			}
+			if name == "" {
+				name = snakeCase(field.Name)
+			}
+			fieldPath := path + "." + field.Name
+			for _, r := range name {
+				if r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+					return fmt.Errorf("invalid configuration field name %q on %s: expected only letters, digits, or underscores", name, fieldPath)
+				}
+			}
+
+			fieldType := field.Type
+			if fieldType.Kind() == reflect.Pointer {
+				fieldType = fieldType.Elem()
+			}
+			squash := field.Anonymous || slices.Contains(strings.Split(options, ","), "squash")
+			if squash && fieldType.Kind() == reflect.Struct {
+				if err := validateSection(fieldType, fieldPath, names, embedded); err != nil {
+					return err
+				}
+				continue
+			}
+
+			if first, found := names[name]; found {
+				return fmt.Errorf("duplicate configuration key %q for %s and %s", name, first, fieldPath)
+			}
+			names[name] = fieldPath
+			if err := validate(field.Type); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	validate = func(typ reflect.Type) error {
 		if typ == nil || seen[typ] {
 			return nil
@@ -66,24 +110,7 @@ func validateFieldNames(root reflect.Type) error {
 		case reflect.Pointer, reflect.Array, reflect.Slice, reflect.Map:
 			return validate(typ.Elem())
 		case reflect.Struct:
-			for i := 0; i < typ.NumField(); i++ {
-				field := typ.Field(i)
-				name, _, _ := strings.Cut(field.Tag.Get("mapstructure"), ",")
-				if !field.IsExported() || name == "-" {
-					continue
-				}
-				if name == "" {
-					name = snakeCase(field.Name)
-				}
-				for _, r := range name {
-					if r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
-						return fmt.Errorf("invalid configuration field name %q on %s.%s: expected only letters, digits, or underscores", name, typ, field.Name)
-					}
-				}
-				if err := validate(field.Type); err != nil {
-					return err
-				}
-			}
+			return validateSection(typ, typ.String(), make(map[string]string), nil)
 		}
 		return nil
 	}
