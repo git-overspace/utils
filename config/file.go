@@ -79,6 +79,12 @@ func Save(cfg any, appName, defaultFilename string, encoder Encoder, filenames .
 		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
 	} else {
 		filename = filenames[0]
+		if strings.HasPrefix(filename, "~/") {
+			if homePath == "" {
+				return "", fmt.Errorf("wrong path %s; home path isn't set", filename)
+			}
+			filename = filepath.Join(homePath, strings.Replace(filename, "~/", "", 1))
+		}
 	}
 
 	file, err := os.OpenFile(filename, flags, 0o600)

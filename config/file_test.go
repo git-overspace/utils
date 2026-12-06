@@ -104,6 +104,31 @@ func TestSaveExplicitPath(t *testing.T) {
 	}
 }
 
+func TestSaveHomePath(t *testing.T) {
+	t.Run("home available", func(t *testing.T) {
+		home := t.TempDir()
+		setTestHome(t, home)
+		cfg := struct{ Value string }{Value: "home"}
+		want := filepath.Join(home, "settings.json")
+		path, err := config.Save(cfg, "testapp", "settings.json", jsonFormat{}, "~/settings.json")
+		if err != nil || path != want {
+			t.Fatalf("Save() = %q, %v; want %q", path, err, want)
+		}
+		var loaded struct{ Value string }
+		if path, err := config.Load(&loaded, "testapp", "settings.json", jsonFormat{}, "~/settings.json"); err != nil || path != want || loaded != cfg {
+			t.Fatalf("Load() = %q, %v; config = %+v", path, err, loaded)
+		}
+	})
+	t.Run("home unavailable", func(t *testing.T) {
+		setTestHome(t, "")
+		cfg := struct{ Value string }{Value: "home"}
+		path, err := config.Save(cfg, "testapp", "settings.json", jsonFormat{}, "~/settings.json")
+		if path != "" || err == nil || !strings.Contains(err.Error(), "home path isn't set") {
+			t.Fatalf("Save() = %q, %v; want missing home error", path, err)
+		}
+	})
+}
+
 func TestLoadExplicitFiles(t *testing.T) {
 	for _, tt := range []struct {
 		name      string

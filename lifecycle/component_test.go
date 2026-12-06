@@ -117,6 +117,31 @@ func TestLifeCycleEmptyComponents(t *testing.T) {
 	}
 }
 
+func TestLifeCycleSkipsNilComponents(t *testing.T) {
+	want := errors.New("stop failed")
+	component := testComponent{
+		close:    func() error { return want },
+		shutdown: func(context.Context) error { return want },
+	}
+	t.Run("Close", func(t *testing.T) {
+		var manager lifecycle.LifeCycle
+		if err := manager.Close(nil, component, nil); !errors.Is(err, want) {
+			t.Fatalf("Close() = %v, want %v", err, want)
+		}
+	})
+	t.Run("Shutdown", func(t *testing.T) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				t.Errorf("Shutdown panicked with a nil component: %v", recovered)
+			}
+		}()
+		var manager lifecycle.LifeCycle
+		if err := manager.Shutdown(t.Context(), nil, component, nil); !errors.Is(err, want) {
+			t.Fatalf("Shutdown() = %v, want %v", err, want)
+		}
+	})
+}
+
 func TestShutdownPreservesOrderAndCachedResult(t *testing.T) {
 	var manager lifecycle.LifeCycle
 	var order []int

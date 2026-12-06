@@ -21,7 +21,9 @@ func (c *LifeCycle) Close(closable ...Closable) error {
 	c.closeOnce.Do(func() {
 		errs := []error{}
 		for _, closer := range closable {
-			errs = append(errs, closer.Close())
+			if closer != nil {
+				errs = append(errs, closer.Close())
+			}
 		}
 		c.closeErr = errors.Join(errs...)
 	})
@@ -51,7 +53,9 @@ func (c *LifeCycle) Shutdown(ctx context.Context, closable ...Closable) error {
 
 	errs := []error{}
 	for _, closer := range closable {
-		errs = append(errs, closer.Shutdown(ctx))
+		if closer != nil {
+			errs = append(errs, closer.Shutdown(ctx))
+		}
 	}
 	c.shutdownErr = errors.Join(errs...)
 	close(c.shutdownDone)
