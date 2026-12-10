@@ -2,22 +2,21 @@
 
 Модуль `git.overspace/utils` содержит общие утилитные пакеты проекта OverSpace:
 
-1. [log](./log/README.md) — интерфейс журналирования.
+1. [log](./log/README.md) — журналирование с отдельными каналами для обычных сообщений и ошибок.
 2. [lifecycle](./lifecycle/README.md) — контракты и координатор остановки компонентов.
 3. [config](./config/README.md) — форматонезависимое преобразование и файловое хранение конфигурации.
+4. [opts](./opts/README.md) — применение типизированных функциональных опций.
 
-Лицензия модуля: [GNU LGPL v3.0](./LICENSE) с дополнениями принятыми в проекте [yggdrasil-go](https://github.com/yggdrasil-network/yggdrasil-go/blob/develop/LICENSE).
+Лицензия модуля: [GNU LGPL v3.0](./LICENSE) с дополнениями, принятыми в проекте [yggdrasil-go](https://github.com/yggdrasil-network/yggdrasil-go/blob/develop/LICENSE).
 
 ## Проверка
 
 Из корня репозитория:
 
 ```sh
-go test -race ./...
+go test -race -cover ./...
 go vet ./...
 ```
-
-Для измерения покрытия добавьте к `go test` флаг `-cover`.
 
 ## GitHub Actions
 

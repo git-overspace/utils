@@ -1,15 +1,22 @@
 package log_test
 
 import (
+	"bytes"
+	"fmt"
 	"log"
 	"os"
 
-	zLog "git.overspace/utils/log"
+	projectlog "git.overspace/utils/log"
 )
 
-func ExampleLogger() {
-	var output zLog.Logger = log.New(os.Stdout, "", 0)
-	output.Printf("node %s started", "example")
+func ExampleNew() {
+	var diagnostics bytes.Buffer
+	logger := projectlog.New(log.New(&diagnostics, "", 0), log.New(os.Stdout, "", 0))
+	logger.Print("service started")
+	logger.Errorf("retry %d failed", 1)
+	fmt.Printf("Diagnostics: %s", diagnostics.String())
 
-	// Output: node example started
+	// Output:
+	// service started
+	// Diagnostics: retry 1 failed
 }
